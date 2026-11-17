@@ -1,0 +1,142 @@
+# ESP32-C6 IR remote for the HFH-HSIRC LED light
+
+This turns an ESP32-C6-DevKitC-1 into a **learning IR remote** for the light, in three steps:
+
+1. **`IR_Learn`**: the **TSOP38238** reads every button of the light's original remote. You type a name for each one in the Serial Monitor, and it's saved in the ESP32's flash.
+2. **`IR_Transmit`**: sends the saved buttons through the **IR333-A** IR LED, driven by the **2N2222A** transistor. Pick a button by number or name, send them `all`, or press BOOT for the next one, and check that the light reacts.
+3. **`IR_Remote`** (optional): a web page on your phone with one button per saved code.
+
+All three sketches share `ir_common.h` (an identical copy is in each folder) and the same saved buttons.
+
+You don't wire anything to the LED strip or its 12 V controller. The ESP32 talks to the controller's IR eye the same way the original remote does.
+
+📄 **Documentation, with a hole-by-hole 400-point breadboard layout for the learn and transmit codes:** [docs/IR_Remote_Documentation.pdf](docs/IR_Remote_Documentation.pdf) (HTML: [docs/IR_Remote_Documentation.html](docs/IR_Remote_Documentation.html)).
+
+> **Do you still have the original remote?** The learning step needs it. Most cheap RGB light controllers
+> use the **NEC** IR protocol. If you don't have the remote, the page also lets you type NEC address/command
+> codes by hand to try them.
+
+---
+
+## Parts
+
+| Ref | Part | Notes |
+|-----|------|-------|
+| U1 | ESP32-C6-DevKitC-1-N8 | |
+| D1 | IR333-A (5 mm, 940 nm IR LED) | **Long leg = + (anode)**, short leg / flat rim = − (cathode). Narrow 20° beam, so aim it. |
+| Q1 | 2N2222A (NPN) | Switches the LED current. The ESP32 pin alone can't supply enough current. |
+| U2 | TSOP38238 | 38 kHz IR receiver, used for learning codes |
+| R1 | 1 kΩ | GPIO2 → transistor base |
+| R2 | 47 Ω, ¼ W | Sets the LED current to ≈70 mA peak. 33 Ω gives ≈100 mA for more range. |
+| R3 | 10 kΩ (optional, recommended) | Base → GND. Keeps the LED off while the ESP32 boots. |
+| C1 | 100 nF ceramic (optional, recommended) | Across the TSOP supply pins, close to the sensor |
+
+---
+
+## Wiring
+
+### Transmitter (IR LED + transistor)
+
+```
+ 5V ───[R2 47 Ω]───(+ long leg) IR333-A (short leg −)───┐
+                                                         │
+                                                         C
+ GPIO2 ───[R1 1 kΩ]───┬──────────────────────────────── B   2N2222A
+                      │                                  E
+                  [R3 10 kΩ]                             │
+                      │                                  │
+ GND ─────────────────┴──────────────────────────────────┘
+```
+
+### Receiver (TSOP38238)
+
+```
+ TSOP38238, dome facing you, legs down:   1 = OUT   2 = GND   3 = VS
+
+ 3V3 ─────────────┬──────── pin 3 (VS)
+              [C1 100 nF]
+ GND ─────────────┴──────── pin 2 (GND)
+ GPIO3 ─────────────────── pin 1 (OUT)
+```
+
+### Connection list
+
+| DevKit pin (silkscreen) | Goes to |
+|---|---|
+| **5V** | R2 (47 Ω) → IR333-A **long leg** |
+| — | IR333-A **short leg** → 2N2222A **collector** |
+| **G** (GND) | 2N2222A **emitter** |
+| **2** (GPIO2) | R1 (1 kΩ) → 2N2222A **base** |
+| — | R3 (10 kΩ) from 2N2222A **base** to GND |
+| **3V3** | TSOP38238 pin 3 (VS) |
+| **G** (GND) | TSOP38238 pin 2 (GND) |
+| **3** (GPIO3) | TSOP38238 pin 1 (OUT) |
+| — | C1 (100 nF) between TSOP pin 3 and pin 2 |
+
+### Watch out for these
+
+- **Power the TSOP38238 from 3V3, not 5V.** Its output has an internal pull-up to its supply pin, and the ESP32-C6 pins are **not** 5 V tolerant.
+- **2N2222A pinout depends on the manufacturer.** The **middle leg is always the base**, but the outer legs swap:
+  - PN2222A and most generic "2N2222A" in a TO-92 case, flat side facing you, legs down: **E – B – C** (left to right).
+  - ON Semi **P**2N2222A: **C – B – E**.
+  - Check the datasheet for the exact text printed on yours, or use a multimeter's hFE socket (correct orientation reads ~100–300, reversed reads under ~20). If C and E are swapped the circuit still works a little, but the range drops to almost nothing.
+- **The LED goes on 5V, not 3V3.** Pulling ~70 mA pulses from the board's 3.3 V regulator next to the Wi-Fi radio is asking for brown-outs. The **5V** pin comes straight from USB.
+- **Breadboard fit:** the DevKitC is wide and covers most of a standard breadboard. If you only get one free row, use female-to-male jumpers from the board's pins, or two breadboards side by side.
+- Point the TSOP **away** from the IR LED if you can. The firmware ignores its own echo, and it uses that echo as a self-test (see below).
+
+### Why these values
+
+- LED current: (5.0 V − 1.4 V LED − 0.2 V transistor) / 47 Ω ≈ **72 mA** peak. The signal is a 38 kHz carrier at 33 % duty, sent only in short bursts, so the average current is a few mA. A ¼ W resistor is plenty. The IR333-A is rated 100 mA continuous / 1 A pulsed.
+- Base: (3.3 V − 0.7 V) / 1 kΩ ≈ 2.6 mA. That drives the 2N2222A fully into saturation at 70–100 mA.
+- Pins: GPIO2 and GPIO3 are plain I/O on the C6. Avoid GPIO4, 5, 8, 9 and 15 (boot strapping), GPIO8 (on-board RGB LED), GPIO12/13 (USB) and GPIO16/17 (serial).
+
+---
+
+## Software
+
+1. **Arduino IDE** with **esp32 by Espressif** board package **3.x**. You already have 3.3.12 installed.
+2. **Tools → Board → esp32 → ESP32C6 Dev Module**. Keep **Erase All Flash Before Sketch Upload = Disabled**, or every upload erases the saved buttons.
+3. Plug in the USB-C port marked **UART** and pick its COM port. Open the **Serial Monitor at 115200 baud** with line ending **Newline**.
+   *(If you use the port marked **USB** instead, set **Tools → USB CDC On Boot → Enabled**, or the Serial Monitor stays empty.)*
+4. **Learn:** upload `IR_Learn/IR_Learn.ino`. Press each button on the remote, type a name, press Enter. `list` shows what's saved.
+5. **Test:** upload `IR_Transmit/IR_Transmit.ino`. Type `1` to send button #1, `all` to send them all, or press BOOT on the board.
+6. **Web remote (optional):** for your home Wi-Fi, copy `IR_Remote/secrets_example.h` to `IR_Remote/secrets.h` and enter the name and password (**2.4 GHz** only). `secrets.h` is in `.gitignore`, so it never goes to GitHub. Without it, the ESP32 makes its own network. Upload `IR_Remote/IR_Remote.ino`, then open the web page:
+   - **With your Wi-Fi:** the Serial Monitor prints the address, e.g. `http://192.168.1.57`. `http://irremote.local` usually works too.
+   - **Without Wi-Fi settings, or if it can't connect:** join the Wi-Fi network **IR-Remote** (password `irremote`) and open **http://192.168.4.1**. Your phone may warn that there's no internet; stay connected anyway.
+
+## Using it
+
+1. **Learn:** hold the original remote 10–30 cm from the TSOP38238 and press a button. The code appears in the Serial Monitor and under **Learn a button** on the page, e.g. `NEC addr 0x00 cmd 0x45`. Type a name and press **Save**. Repeat for every button you want.
+2. **Use:** aim the IR333-A at the light controller's IR receiver (the small dark bulb on the cable or the controller box) and tap a button on the page.
+3. **Edit:** the **Edit** button shows × marks so you can delete buttons. Up to 40 buttons are stored.
+
+### Self-test
+
+When you press a button on the page, the TSOP usually catches a reflection of the ESP32's own signal. If the log shows **"Loopback OK"**, the LED, transistor and timing are all working.
+
+You can also look at the IR LED through a **phone camera** while you send. Most front cameras show the invisible IR flash as a purple-white blink. Many iPhone rear cameras filter IR out, so try the front camera.
+
+## Troubleshooting
+
+| Symptom | Things to check |
+|---|---|
+| Nothing appears when pressing the original remote | TSOP pin order (1 OUT, 2 GND, 3 VS with the dome facing you); powered from 3V3; GPIO3. Check the remote's own LED with a phone camera. If you see no flash, the remote may be **RF (433 MHz)**, not IR, and this method won't work. |
+| Codes show as `RAW (… timings)` instead of `NEC …` | That's fine. The remote uses another protocol and the exact timing is stored and replayed. |
+| Different code every time for the same button / random codes | Strong sunlight, fluorescent or LED lamp flicker. Shade the sensor and add C1. |
+| Page sends but the light doesn't react | Aim more carefully (20° beam). Check the 2N2222A orientation, then the LED polarity. Try the "Loopback OK" self-test. For more range use R2 = 33 Ω. |
+| Short range only | Usually the 2N2222A collector/emitter are swapped, or the LED is on 3V3 instead of 5V. |
+| Upload fails | Hold **BOOT**, tap **RESET**, release **BOOT**, then upload again. |
+| Serial Monitor is empty | Use the **UART** USB port, or enable **USB CDC On Boot** (see Software step 5). Baud rate 115200. |
+
+## How it works
+
+- Both directions use the ESP32-C6's **RMT** peripheral, its hardware pulse generator and timer. There's no extra IR library to install, so it works with Arduino core 3.x.
+  - **Receive:** RMT measures the TSOP's output pulses in 1 µs steps. A frame ends after 12 ms of silence. The firmware decodes NEC (9 ms + 4.5 ms header, 32 bits, LSB first) or keeps the raw timings.
+  - **Transmit:** RMT generates the pulses and mixes in the 38 kHz, 33 % duty carrier in hardware.
+- Buttons are stored in NVS (the ESP32's flash key-value store), so they survive power cycles and re-uploads. They're lost only if you erase the flash.
+- Web API, if you want to automate it (Home Assistant, scripts…):
+  - `GET /api/state`: buttons, last received code, log
+  - `POST /api/send?id=N`: send button N
+  - `POST /api/nec?addr=00&cmd=45`: send a NEC code (hex)
+  - `POST /api/save?name=ON`: save the last received code
+  - `POST /api/delete?id=N`: delete button N

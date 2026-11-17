@@ -1,0 +1,23 @@
+# Arduino / build output
+build/
+*.bin
+*.elf
+*.hex
+*.map
+
+# Editor / OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# Wi-Fi password
+secrets.h
+
+# Python
+__pycache__/
+
+# Local helper scripts that build the documentation (not part of the project)
+docs/make_breadboard.py
+docs/build_pdf.ps1
