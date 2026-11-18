@@ -1,4 +1,4 @@
-# ESP32-C6 IR remote for the HFH-HSIRC LED light
+# ESP32-C6 IR remote for the Tween Light RGB LED strips (controller HFH-HSIRC)
 
 This turns an ESP32-C6-DevKitC-1 into a **learning IR remote** for the light, in three steps:
 
@@ -16,6 +16,26 @@ You don't wire anything to the LED strip or its 12 V controller. The ESP32 talks
 > use the **NEC** IR protocol. If you don't have the remote, the page also lets you type NEC address/command
 > codes by hand to try them.
 
+## The light
+
+| | |
+|---|---|
+| LED strips | **Tween Light** RGB, 4 × 40 cm, 4 × 3 W |
+| Controller | **Model HFH-HSIRC**, input DC 12 V. The label also reads "DECO RGB" and "Non-replaceable LEDs". |
+| Remote | 24 buttons, NEC protocol, address `0x01` |
+| Range | At least 3 m with the IR LED pointed at the controller's IR eye (tested in the dark, lit only by the strips) |
+
+Codes of the remote, with the names given in `IR_Learn` (NEC address `01`, command in hex). Send one by hand with e.g. `nec 01 87` in `IR_Transmit`, even if the flash was erased.
+
+| | | | |
+|---|---|---|---|
+| On `87` | Off `86` | Brightness Up `85` | Brightness Down `84` |
+| Red `89` | Green `88` | Blue `8A` | White `8B` |
+| r1 `8D` | g1 `8C` | b1 `8E` | Flash `8F` |
+| r2 `95` | g2 `94` | b2 `96` | Strobe `97` |
+| r3 `99` | g3 `98` | b3 `9A` | Fade `9B` |
+| r4 `91` | g4 `90` | b4 `92` | Smooth `93` |
+
 ---
 
 ## Parts
@@ -27,7 +47,7 @@ You don't wire anything to the LED strip or its 12 V controller. The ESP32 talks
 | Q1 | 2N2222A (NPN) | Switches the LED current. The ESP32 pin alone can't supply enough current. |
 | U2 | TSOP38238 | 38 kHz IR receiver, used for learning codes |
 | R1 | 1 kΩ | GPIO2 → transistor base |
-| R2 | 47 Ω, ¼ W | Sets the LED current to ≈70 mA peak. 33 Ω gives ≈100 mA for more range. |
+| R2 | 2 × 100 Ω side by side (= 50 Ω), or one 47 Ω, ¼ W | Sets the LED current to ≈70 mA peak. Three 100 Ω side by side (33 Ω) give ≈100 mA for more range. Never the 10 Ω: 100 Ω and 10 Ω differ only in the 4th band (black vs gold) on 5-band resistors. |
 | R3 | 10 kΩ (optional, recommended) | Base → GND. Keeps the LED off while the ESP32 boots. |
 | C1 | 100 nF ceramic (optional, recommended) | Across the TSOP supply pins, close to the sensor |
 
@@ -38,7 +58,7 @@ You don't wire anything to the LED strip or its 12 V controller. The ESP32 talks
 ### Transmitter (IR LED + transistor)
 
 ```
- 5V ───[R2 47 Ω]───(+ long leg) IR333-A (short leg −)───┐
+ 5V ───[R2 50 Ω]───(+ long leg) IR333-A (short leg −)───┐
                                                          │
                                                          C
  GPIO2 ───[R1 1 kΩ]───┬──────────────────────────────── B   2N2222A
@@ -63,7 +83,7 @@ You don't wire anything to the LED strip or its 12 V controller. The ESP32 talks
 
 | DevKit pin (silkscreen) | Goes to |
 |---|---|
-| **5V** | R2 (47 Ω) → IR333-A **long leg** |
+| **5V** | R2 (2 × 100 Ω side by side) → IR333-A **long leg** |
 | — | IR333-A **short leg** → 2N2222A **collector** |
 | **G** (GND) | 2N2222A **emitter** |
 | **2** (GPIO2) | R1 (1 kΩ) → 2N2222A **base** |
@@ -86,7 +106,7 @@ You don't wire anything to the LED strip or its 12 V controller. The ESP32 talks
 
 ### Why these values
 
-- LED current: (5.0 V − 1.4 V LED − 0.2 V transistor) / 47 Ω ≈ **72 mA** peak. The signal is a 38 kHz carrier at 33 % duty, sent only in short bursts, so the average current is a few mA. A ¼ W resistor is plenty. The IR333-A is rated 100 mA continuous / 1 A pulsed.
+- LED current: (5.0 V − 1.4 V LED − 0.2 V transistor) / 50 Ω ≈ **68 mA** peak (47 Ω: 72 mA). The signal is a 38 kHz carrier at 33 % duty, sent only in short bursts, so the average current is a few mA. A ¼ W resistor is plenty. The IR333-A is rated 100 mA continuous / 1 A pulsed.
 - Base: (3.3 V − 0.7 V) / 1 kΩ ≈ 2.6 mA. That drives the 2N2222A fully into saturation at 70–100 mA.
 - Pins: GPIO2 and GPIO3 are plain I/O on the C6. Avoid GPIO4, 5, 8, 9 and 15 (boot strapping), GPIO8 (on-board RGB LED), GPIO12/13 (USB) and GPIO16/17 (serial).
 
@@ -98,7 +118,7 @@ You don't wire anything to the LED strip or its 12 V controller. The ESP32 talks
 2. **Tools → Board → esp32 → ESP32C6 Dev Module**. Keep **Erase All Flash Before Sketch Upload = Disabled**, or every upload erases the saved buttons.
 3. Plug in the USB-C port marked **UART** and pick its COM port. Open the **Serial Monitor at 115200 baud** with line ending **Newline**.
    *(If you use the port marked **USB** instead, set **Tools → USB CDC On Boot → Enabled**, or the Serial Monitor stays empty.)*
-4. **Learn:** upload `IR_Learn/IR_Learn.ino`. Press each button on the remote, type a name, press Enter. `list` shows what's saved.
+4. **Learn:** upload `IR_Learn/IR_Learn.ino`. Press each button on the remote, type a name, press Enter. A button that's already saved isn't saved again: it says *Key already registered*, Enter goes on, `r` renames it. `list` shows what's saved and marks buttons saved twice.
 5. **Test:** upload `IR_Transmit/IR_Transmit.ino`. Type `1` to send button #1, `all` to send them all, or press BOOT on the board.
 6. **Web remote (optional):** for your home Wi-Fi, copy `IR_Remote/secrets_example.h` to `IR_Remote/secrets.h` and enter the name and password (**2.4 GHz** only). `secrets.h` is in `.gitignore`, so it never goes to GitHub. Without it, the ESP32 makes its own network. Upload `IR_Remote/IR_Remote.ino`, then open the web page:
    - **With your Wi-Fi:** the Serial Monitor prints the address, e.g. `http://192.168.1.57`. `http://irremote.local` usually works too.
