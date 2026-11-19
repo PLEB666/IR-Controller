@@ -102,8 +102,8 @@
   <h1>IR Remote</h1>
   <p class="subtitle">ESP32-C6 &middot; IR333-A infrared LED &middot; 2N2222A transistor &middot; TSOP38238 IR receiver &middot; for the Tween Light RGB LED strips, 4&nbsp;&times;&nbsp;40&nbsp;cm, 4&nbsp;&times;&nbsp;3&nbsp;W (controller HFH-HSIRC, 12&nbsp;V)</p>
   <div class="meta">
-    <span><b>Version</b> 0.5: R2 from two 100&nbsp;&Omega;; learn code doesn't save a button twice</span>
-    <span><b>Updated</b> 18 Nov 2026</span>
+    <span><b>Version</b> 0.6: new web remote page (Simple / Full remote, light and dark), fixed address 192.168.178.41</span>
+    <span><b>Updated</b> 19 Nov 2026</span>
     <span><b>Status</b> learn and transmit code tested on the light (24 buttons, range at least 3&nbsp;m); web remote not yet tested</span>
   </div>
 </header>
@@ -131,7 +131,7 @@
   <div class="box note"><span class="label">The light:</span> <b>Tween Light</b> RGB LED strips, 4 &times; 40&nbsp;cm, 4 &times; 3&nbsp;W. Controller <b>model HFH-HSIRC</b>, input DC 12&nbsp;V; its label also reads "DECO RGB" and "Non-replaceable LEDs". Remote: 24 buttons, NEC, address 0x01 (codes in <a href="#storage">section 9</a>). Range with this project: at least 3&nbsp;m, LED pointed at the controller's IR eye.</div>
   <p><b>Step 1, learn</b> (<code>IR_Learn.ino</code>): you press every button of the original remote once in front of the <b>TSOP38238</b> receiver and type a name for it in the Serial Monitor. The ESP32 saves each button in its flash memory (<a href="#learn">section 6</a>).</p>
   <p><b>Step 2, transmit</b> (<code>IR_Transmit.ino</code>): the ESP32 sends the saved buttons through the <b>IR333-A</b> LED, driven by the <b>2N2222A</b> transistor. You pick a button by number or name in the Serial Monitor, send them all one after another, or step through them with the BOOT button, and check that the light reacts (<a href="#transmit">section 7</a>).</p>
-  <p><b>Step 3, everyday use</b> (<code>IR_Remote.ino</code>, optional): a web page on the phone or PC with one button per saved code (<a href="#web">section 8</a>).</p>
+  <p><b>Step 3, everyday use</b> (<code>IR_Remote.ino</code>, optional): a web page on the phone or PC that works like the original remote, as a simple layout or as a copy of the full remote, at <b>http://192.168.178.41</b> (<a href="#web">section 8</a>).</p>
   <p>All three sketches use the same storage, so what IR_Learn saves is there in IR_Transmit and IR_Remote. Uploading another sketch doesn't erase the buttons (<a href="#storage">section 9</a>).</p>
   <figure>
     <svg viewBox="0 0 760 200" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="How the three sketches work together">
@@ -177,7 +177,7 @@
     <tr><th style="width:42%">File</th><th>Purpose</th></tr>
     <tr><td><code>IR_Learn/IR_Learn.ino</code></td><td>Step 1: reads the buttons of the original remote and saves them under a name (section 6). Needs the receiver part of the circuit.</td></tr>
     <tr><td><code>IR_Transmit/IR_Transmit.ino</code></td><td>Step 2: sends the saved buttons for testing: by number, by name, all in a row, or with the BOOT button (section 7). Needs the transmitter part.</td></tr>
-    <tr><td><code>IR_Remote/IR_Remote.ino</code>, <code>web_page.h</code></td><td>Step 3: web remote with one button per saved code; can also learn (section 8). Needs both parts.</td></tr>
+    <tr><td><code>IR_Remote/IR_Remote.ino</code>, <code>web_page.h</code>, <code>tools_page.h</code></td><td>Step 3: web remote (section 8). <code>web_page.h</code> is the remote page, <code>tools_page.h</code> the page <code>/tools</code> to learn and delete buttons, send NEC codes by hand and read the log. Needs both parts.</td></tr>
     <tr><td><code>IR_Remote/secrets_example.h</code></td><td>Template for <code>secrets.h</code> with your Wi-Fi name and password (section 8). <code>secrets.h</code> is in <code>.gitignore</code>, so it never goes to GitHub.</td></tr>
     <tr><td><code>ir_common.h</code> (in each of the three folders)</td><td>The shared code: IR receive and send with the ESP32's RMT peripheral, NEC decoding, button storage. The Arduino IDE shows it as a second tab. <b>The three copies are identical</b>; if you change one, copy it to the other two folders.</td></tr>
     <tr><td><code>docs/IR_Remote_Documentation.html</code>, <code>.pdf</code></td><td>This document</td></tr>
@@ -530,18 +530,31 @@ Remote: NEC addr 0x00 cmd 0x0C = #3 "Red"</pre>
 <!-- ============================================================ 8 -->
 <section id="web">
   <h2><span class="n">8</span>Web remote (<code>IR_Remote.ino</code>, optional)</h2>
-  <p>For everyday use after the tests. It needs the full board (both layouts). Its web page shows one button per saved code; tapping one sends it. It can learn new buttons on the page too, and it works with the same storage, so all buttons from IR_Learn are there.</p>
+  <p>For everyday use after the tests. It needs the full board (both layouts). Its web page works like the original remote: tap a button and the ESP32 sends it. It uses the same storage, so all buttons from IR_Learn are there.</p>
   <table>
     <tr><th style="width:30%">Setting</th><th style="width:24%">Default</th><th>Meaning</th></tr>
     <tr><td><code>WIFI_SSID</code> / <code>WIFI_PASS</code> in <code>secrets.h</code></td><td>no <code>secrets.h</code></td><td>Your 2.4&nbsp;GHz Wi-Fi. Copy <code>secrets_example.h</code> to <code>secrets.h</code> in the same folder and enter the name and password there. Without the file, or if the network can't be reached, the ESP32 makes its own network.</td></tr>
+    <tr><td><code>USE_FIXED_IP</code> / <code>FIXED_IP</code></td><td>true / 192.168.178.41</td><td>With your Wi-Fi the page is always at <b>http://192.168.178.41</b>. No other device may use this address: reserve it for the remote in the router, or pick one outside the router's DHCP range. <code>false</code> = the router hands out the address; the Serial Monitor prints it.</td></tr>
+    <tr><td><code>ROUTER_IP</code> / <code>SUBNET_MASK</code></td><td>192.168.178.1 / 255.255.255.0</td><td>The router (gateway, also asked for names) and the network size that go with the fixed address.</td></tr>
     <tr><td><code>AP_SSID</code> / <code>AP_PASS</code></td><td>IR-Remote / irremote</td><td>Its own network. The page is then at <b>http://192.168.4.1</b>.</td></tr>
-    <tr><td><code>HOSTNAME</code></td><td>irremote</td><td>With your Wi-Fi: <b>http://irremote.local</b>, or the address printed in the Serial Monitor.</td></tr>
+    <tr><td><code>HOSTNAME</code></td><td>irremote</td><td>With your Wi-Fi <b>http://irremote.local</b> usually works too.</td></tr>
   </table>
-  <p><b>Page:</b> <i>Buttons</i> (tap to send, <i>Edit</i> to delete), <i>Learn a button</i> (the last code received, a name, <i>Save</i>), <i>Send a NEC code by hand</i>, and a log. <b>HTTP API</b> for scripts or home automation: <code>GET /api/state</code>, <code>POST /api/send?id=N</code> (N = button number &minus; 1), <code>POST /api/nec?addr=00&amp;cmd=45</code>, <code>POST /api/save?name=ON</code>, <code>POST /api/delete?id=N</code>.</p>
+  <h3>The page</h3>
+  <table>
+    <tr><th style="width:26%">Part</th><th>What it does</th></tr>
+    <tr><td><i>Auto / Light / Dark</i></td><td>Colour theme, at the top right, as on the CO<sub>2</sub> monitor's page. Auto follows the phone's setting.</td></tr>
+    <tr><td><i>Simple / Full remote</i></td><td>Switches between the two layouts. Simple is the default. The phone remembers both choices.</td></tr>
+    <tr><td>Simple</td><td><i>Last sent</i>; <i>Power &amp; brightness</i> (Off, On, Dimmer, Brighter); <i>Colors</i> (Red, Green and Blue with their names, the 12 shades r1&ndash;b4 below without, White); <i>Effects</i> (Flash, Strobe, Fade, Smooth).</td></tr>
+    <tr><td>Full remote</td><td>All 24 buttons in the same places and colours as on the original remote. The small bar at the top lights up when a code goes out.</td></tr>
+    <tr><td><code>/tools</code></td><td><b>http://192.168.178.41/tools</b>, not linked from the remote page: all saved buttons (tap to send, <i>Edit</i> to delete), <i>Learn a button</i> (the last code received, a name, <i>Save</i>), <i>Send a NEC code by hand</i>, and the log.</td></tr>
+  </table>
+  <p><b>Names:</b> each button on the page sends the saved button with the same name, as in the table in section 9 (<code>On</code>, <code>Brightness Up</code>, <code>r1</code>&hellip;; upper or lower case doesn't matter). A button whose name isn't saved is greyed out. Save it under that name in IR_Learn or on <code>/tools</code>.</p>
+  <div class="box note"><span class="label">One way only:</span> IR goes from the ESP32 to the light, nothing comes back. The page shows what it sent last, not what the light is doing.</div>
+  <p><b>HTTP API</b> for scripts or home automation: <code>GET /api/state</code>, <code>POST /api/send?id=N</code> (N = button number &minus; 1), <code>POST /api/nec?addr=00&amp;cmd=45</code>, <code>POST /api/save?name=ON</code>, <code>POST /api/delete?id=N</code>.</p>
 </section>
 
 <!-- ============================================================ 9 -->
-<section id="storage">
+<section id="storage" class="newpage">
   <h2><span class="n">9</span>Button storage</h2>
   <ul>
     <li><b>Where:</b> in the ESP32's NVS, a small key-value store in the flash, namespace <code>irremote</code>, one entry per button (<code>b0</code> = #1 &hellip; <code>b39</code> = #40).</li>
@@ -560,7 +573,7 @@ Remote: NEC addr 0x00 cmd 0x0C = #3 "Red"</pre>
     <tr><td>r3 <code>99</code></td><td>g3 <code>98</code></td><td>b3 <code>9A</code></td><td>Fade <code>9B</code></td></tr>
     <tr><td>r4 <code>91</code></td><td>g4 <code>90</code></td><td>b4 <code>92</code></td><td>Smooth <code>93</code></td></tr>
   </table>
-  <p class="muted">The 24 buttons of the HFH-HSIRC remote with the names given in IR_Learn. All NEC, address <code>01</code>; the number is the command in hex. Sent by hand, e.g. On: <code>nec 01 87</code> in IR_Transmit, or address 01, command 87 on the web page.</p>
+  <p class="muted">The 24 buttons of the HFH-HSIRC remote with the names given in IR_Learn. All NEC, address <code>01</code>; the number is the command in hex. Sent by hand, e.g. On: <code>nec 01 87</code> in IR_Transmit, or address 01, command 87 on the web remote's <code>/tools</code> page.</p>
 </section>
 
 <!-- ============================================================ 10 -->
@@ -584,7 +597,7 @@ Remote: NEC addr 0x00 cmd 0x0C = #3 "Red"</pre>
   <h3>Step 8: At the light</h3>
   <p>Point the LED at the controller's IR eye from about 1&nbsp;m and send a few buttons by name, e.g. <code>On</code>, <code>Red</code>, <code>Blue</code>, <code>Off</code>. Each should do what it does on the original remote. (<code>all</code> sends Off as #2 with this remote, so the light stays dark for the rest.) Then repeat from 3&nbsp;m and 5&nbsp;m and note where it stops working. <b>Result with this light:</b> at least 3&nbsp;m when aimed, tested in the dark, lit only by the strips.</p>
   <h3>Step 9: Web remote (optional)</h3>
-  <p>Upload <code>IR_Remote.ino</code>, open the page (section 8). It shows the same buttons; tap one at the light.</p>
+  <p>Upload <code>IR_Remote.ino</code> and open <b>http://192.168.178.41</b> (section 8). No button may be greyed out; if one is, its name doesn't match the table in section 9. At the light, tap On, Red, a shade, an effect and Off, first in <i>Simple</i>, then in <i>Full remote</i>. Each should do what it does on the original remote.</p>
 </section>
 
 <!-- ============================================================ 11 -->
@@ -604,7 +617,8 @@ Remote: NEC addr 0x00 cmd 0x0C = #3 "Red"</pre>
     <tr><td>Transmit: "receiver saw it", but the light doesn't react</td><td>Aim (20&deg; beam) and distance; try 1&nbsp;m. Check that the code works with the original remote from the same spot.</td></tr>
     <tr><td>Very short range</td><td>Collector and emitter swapped, or the LED on 3V3 instead of 5V. For more range, add a third 100&nbsp;&Omega; side by side (33&nbsp;&Omega;).</td></tr>
     <tr><td>ESP32 resets when sending</td><td>R2 must be about 50&nbsp;&Omega;: two 100&nbsp;&Omega; (4th band black), not 10&nbsp;&Omega; (4th band gold). Use a better USB cable or port.</td></tr>
-    <tr><td>Web page doesn't open</td><td>Phone on the same Wi-Fi (or on <i>IR-Remote</i>). Use the IP address instead of <code>irremote.local</code>.</td></tr>
+    <tr><td>Web page doesn't open</td><td>Phone on the same Wi-Fi (or on <i>IR-Remote</i>, then 192.168.4.1). Another device may have 192.168.178.41: reserve the address for the remote in the router, change <code>FIXED_IP</code>, or set <code>USE_FIXED_IP = false</code> and use the address from the Serial Monitor. "The fixed address could not be set" in the log means the router gave one instead.</td></tr>
+    <tr><td>Web page: a button is greyed out</td><td>No saved button has that name. Save it in IR_Learn or on <code>/tools</code> under the name from section 9.</td></tr>
   </table>
 </section>
 
@@ -665,10 +679,11 @@ Remote: NEC addr 0x00 cmd 0x0C = #3 "Red"</pre>
 </section>
 
 <!-- ============================================================ 14 -->
-<section id="changelog">
+<section id="changelog" class="newpage">
   <h2><span class="n">14</span>Change log</h2>
   <table>
     <tr><th style="width:16%">Version</th><th style="width:18%">Date</th><th>Changes</th></tr>
+    <tr><td>0.6</td><td>19 Nov 2026</td><td><b>New web remote page:</b> two layouts, <i>Simple</i> (default: power, brightness, all 16 colours, effects) and <i>Full remote</i> (all 24 buttons as on the original), switched at the top; <i>Auto / Light / Dark</i> theme as on the CO<sub>2</sub> monitor's page. Each button sends the saved button with the same name. The previous page (learn, delete, NEC by hand, log) moved to <code>/tools</code> (<code>tools_page.h</code>). <b>Fixed address 192.168.178.41</b> with your Wi-Fi (<code>USE_FIXED_IP</code>, <code>FIXED_IP</code>). Section 8 rewritten; README, test step 9 and troubleshooting updated. The web remote is not yet tested on the light.</td></tr>
     <tr><td>0.5</td><td>18 Nov 2026</td><td><b>Learn code:</b> a button that is already saved isn't saved again; it says <i>Key already registered</i>, Enter goes on, <code>r</code> renames it. <code>list</code> marks buttons saved twice and gaps in the numbers; new command <code>renumber</code> closes the gaps. <b>R2 = two 100&nbsp;&Omega; side by side</b> (50&nbsp;&Omega;, ~68&nbsp;mA), from the components kit, which has no 47&nbsp;&Omega;. Circuit, breadboard figures, hole tables and notes updated; resistor colour bands now shown for the kit's 5-band resistors. <b>Tested on the light:</b> learn (24 buttons) and transmit, range at least 3&nbsp;m. Light model, controller label and the remote's codes added (sections 1 and 9).</td></tr>
     <tr><td>0.4</td><td>17 Nov 2026</td><td><b>On GitHub:</b> <code>https://github.com/PLEB666/IR-Controller</code>. <b>Wi-Fi in <code>secrets.h</code>:</b> <code>IR_Remote.ino</code> no longer has the Wi-Fi name and password at the top of the sketch. It reads them from <code>secrets.h</code> (template: <code>secrets_example.h</code>), which <code>.gitignore</code> keeps out of the repository, as in the CO<sub>2</sub> project. Without <code>secrets.h</code> it makes its own network, as before.</td></tr>
     <tr><td>0.3</td><td>17 Nov 2026</td><td><b>Separate learn and transmit codes.</b> <code>IR_Learn.ino</code> reads and names the buttons in the Serial Monitor; <code>IR_Transmit.ino</code> sends them for testing (by number, by name, <code>all</code>, BOOT button, receiver check). The IR and storage code moved into <code>ir_common.h</code>, shared by both and by <code>IR_Remote.ino</code>, so all three use the same saved buttons. <b>Documentation</b> in the design of the CO<sub>2</sub> project, with a breadboard layout for each code (Figures 4 and 5). Replaces <code>docs/ir-remote-guide.html</code>/<code>.pdf</code>.</td></tr>

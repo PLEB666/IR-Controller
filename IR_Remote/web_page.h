@@ -1,155 +1,290 @@
 #pragma once
-// Web page served at "/". Plain HTML + JS, no external files (works without internet in AP mode).
+// Remote page served at "/". Two layouts, switched at the top (the choice is remembered on the phone):
+//   Simple      - On/Off, brightness, all 16 colours and the four effects (default)
+//   Full remote - all 24 buttons where they are on the original remote
+// Auto / Light / Dark theme in the header, like the CO2 monitor's page (also remembered).
+// Each button sends the saved button with the same name (not case-sensitive), e.g. "On", "r1",
+// "Brightness Up". A button whose name isn't saved is greyed out.
+// Plain HTML + JS, no external files (works without internet in AP mode).
 
 static const char INDEX_HTML[] PROGMEM = R"HTML(<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>IR Remote</title>
+<script>
+// Light or dark before anything is drawn: the saved choice, otherwise the phone's setting
+var themeChoice = 'auto';
+try { themeChoice = localStorage.getItem('theme') || 'auto'; } catch (e) {}
+function applyTheme() {
+  var dark = themeChoice === 'dark' || (themeChoice === 'auto' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+}
+applyTheme();
+</script>
 <style>
-:root{--bg:#f3f4f7;--card:#fff;--fg:#1c2230;--muted:#687083;--line:#e2e5eb;--key:#eef1f6;--accent:#2f6fec;--accent-fg:#fff;--danger:#d93a3a}
-@media (prefers-color-scheme:dark){:root{--bg:#0e1117;--card:#171b23;--fg:#e7e9ef;--muted:#98a0b0;--line:#2a303b;--key:#222833;--accent:#5d8dff;--accent-fg:#fff;--danger:#f06c6c}}
+:root{--bg:#eef0f3;--card:#fff;--fg:#15171c;--muted:#5d6474;--line:#e2e5eb;--key:#eef1f6;--keyline:#dfe3ea;--accent:#1f5bd6;
+--segbg:#e1e4e9;--segon:#fff;--off:#1d1f24;--offline:#1d1f24;--swline:#d5d8de;
+--rbody:#f6f6f3;--redge:#1e2025;--rstrip:#e1e3e7;--rpanel:#3a3d44;--rbtn:#fff;--rbtnline:#c9cdd4;--rir:#2b2e35;--rshadow:rgba(20,23,28,.18);color-scheme:light}
+:root[data-theme=dark]{--bg:#0f1216;--card:#171b21;--fg:#e6e8eb;--muted:#9aa2ad;--line:#2a3039;--key:#222831;--keyline:#2f3640;--accent:#4b93ea;
+--segbg:#1d2229;--segon:#2a3039;--off:#07090b;--offline:#3a414c;--swline:#3a414c;
+--rbody:#1c2026;--redge:#2a3039;--rstrip:#262c34;--rpanel:#111418;--rbtn:#e6e8eb;--rbtnline:#e6e8eb;--rir:#07090b;--rshadow:rgba(0,0,0,.5);color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:640px;margin:0 auto;padding:16px}
-header{display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin:4px 0 14px}
-h1{font-size:1.35rem;margin:0}
-section{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:14px}
-h2{font-size:.95rem;margin:0 0 10px;display:flex;align-items:center;justify-content:space-between;gap:8px}
-button,input{font:inherit;color:inherit}
-button{border:1px solid var(--line);background:var(--key);border-radius:10px;padding:9px 14px;cursor:pointer;touch-action:manipulation}
-button:active{transform:scale(.97)}
-button:disabled{opacity:.5;cursor:default}
-.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
-.small{padding:4px 10px;font-size:.85rem}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
-.key{position:relative}
-.key>button:first-child{width:100%;min-height:58px;font-weight:600;word-break:break-word}
-.del{position:absolute;top:-7px;right:-7px;width:26px;height:26px;padding:0;border-radius:50%;background:var(--danger);border-color:var(--danger);color:#fff;font-size:15px;line-height:1}
-input{width:100%;min-width:0;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
-.row{display:flex;gap:8px;margin-top:10px}
-.row button{flex:none}
-.muted{color:var(--muted);font-size:.88rem;margin:0}
-.code{font-family:ui-monospace,Consolas,monospace;padding:10px 12px;border-radius:10px;background:var(--bg);border:1px dashed var(--line);margin-top:10px;word-break:break-word}
-.code.has{border-style:solid}
-#log{font:12px/1.5 ui-monospace,Consolas,monospace;color:var(--muted);white-space:pre-wrap;max-height:200px;overflow:auto;margin:0}
-.flash{animation:flash .7s ease-out}
-@keyframes flash{from{background:var(--accent);color:var(--accent-fg)}}
-#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:9px;font-size:.9rem;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:480px;margin:0 auto;padding:16px;display:flex;flex-direction:column;gap:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:4px}
+h1{margin:0;font-size:22px;letter-spacing:-.01em}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation;-webkit-tap-highlight-color:transparent;transition:transform .08s}
+button:active{transform:scale(.95)}
+button:disabled{opacity:.35;cursor:default;transform:none}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+svg{fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 [hidden]{display:none!important}
+
+/* Auto / Light / Dark, as on the CO2 monitor's page */
+.theme{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:2px;gap:2px}
+.theme button{height:34px;padding:0 10px;border:0;border-radius:8px;background:none;color:var(--muted);font-size:13px;font-weight:600}
+.theme button[aria-pressed=true]{background:var(--card);color:var(--fg);box-shadow:0 0 0 1px var(--line)}
+
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;background:var(--segbg);border-radius:12px}
+.seg button{height:40px;border:0;border-radius:9px;background:transparent;color:var(--muted);font-size:14px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--segon);color:var(--fg);box-shadow:0 1px 3px rgba(20,23,28,.14)}
+.view{display:flex;flex-direction:column;gap:14px}
+
+/* Simple */
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px}
+h2{margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.last{display:flex;align-items:center;gap:12px;padding:12px 14px}
+.last i{width:34px;height:34px;border-radius:10px;border:1px solid var(--swline);background:var(--key);flex:none}
+.last small{display:block;font-size:12px;color:var(--muted)}
+.last b{font-size:16px;font-weight:600}
+.g2,.g3,.g4{display:grid;gap:8px}
+.g2{grid-template-columns:1fr 1fr;gap:10px}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.k{height:52px;border-radius:12px;border:1px solid var(--keyline);background:var(--key);font-size:15px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px;padding:0}
+.k svg{width:20px;height:20px}
+.k.off{background:var(--off);border-color:var(--offline);color:#fff;font-size:16px}
+.k.on{background:#d32f27;border-color:#d32f27;color:#fff;font-size:16px}
+.k.fx{height:66px;flex-direction:column;gap:5px;font-size:13px}
+.k.fx svg{width:22px;height:22px}
+.c{height:52px;border-radius:12px;border:0;background:var(--c);color:var(--t,#fff);font-size:14px;font-weight:600;display:flex;align-items:flex-end;padding:0 10px 8px}
+.c.s{height:44px}
+.c.w{width:100%;margin-top:8px;height:46px;border:1px solid var(--swline);padding-bottom:7px}
+#simple .sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent)}
+
+/* Full remote: same places and colours as the original remote */
+.rv{align-items:center;padding-top:8px}
+.status{margin:0;display:flex;align-items:center;gap:8px;font-size:15px;min-height:24px}
+.status i{width:14px;height:14px;border-radius:50%;border:1px solid var(--swline);background:transparent}
+.rc{--b:clamp(40px,calc((100vw - 146px) / 4),54px);background:var(--rbody);border:9px solid var(--redge);border-radius:34px;padding:16px 14px 26px;box-shadow:0 18px 40px var(--rshadow);display:flex;flex-direction:column;gap:14px}
+.ir{align-self:center;width:46px;height:8px;border-radius:4px;background:var(--rir);transition:background .1s,box-shadow .1s}
+.ir.lit{background:#ff5a4a;box-shadow:0 0 14px 4px rgba(255,90,74,.7)}
+.rrow{display:flex;gap:12px;align-items:flex-start;--gap:var(--rstrip);--ring:var(--accent)}
+.rtop{background:var(--rstrip);border-radius:20px;padding:9px 0}
+.pl{width:calc(3 * var(--b) + 38px);padding:0 9px;display:flex;gap:10px}
+.pr{width:calc(var(--b) + 18px);padding:0 9px;display:flex}
+.pd{width:calc(3 * var(--b) + 38px);padding:9px;background:var(--rpanel);border-radius:20px;display:grid;grid-template-columns:repeat(3,var(--b));gap:10px;--gap:var(--rpanel);--ring:#fff}
+.ps{width:calc(var(--b) + 18px);padding:9px;background:var(--rstrip);border-radius:20px;display:flex;flex-direction:column;gap:10px}
+.r{width:var(--b);height:var(--b);border-radius:50%;border:0;padding:0;background:var(--c);color:var(--t,#fff);font-size:calc(var(--b) * .35);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.r.txt{font-size:14px;font-weight:800;letter-spacing:.02em}
+.r.ob{border:1px solid var(--offline)}
+.r.m{font-size:max(9px,calc(var(--b) * .2))}
+.r.wb{border:1px solid #c9cdd4}
+.r.br{flex-direction:column;gap:1px;background:var(--rbtn);border:1px solid var(--rbtnline);color:#15171c;font-size:13px;font-weight:800;line-height:1}
+.r.br svg{width:22px;height:22px;stroke-width:1.8}
+.rc .sel{box-shadow:0 0 0 3px var(--gap),0 0 0 5px var(--ring)}
+
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:9px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
 </style>
 </head>
 <body>
 <main>
-<header><h1>IR Remote</h1><span id="net" class="muted"></span></header>
+<header>
+<h1>IR Remote</h1>
+<div class="theme" id="theme" role="group" aria-label="Colour theme">
+<button type="button" data-v="auto">Auto</button><button type="button" data-v="light">Light</button><button type="button" data-v="dark">Dark</button>
+</div>
+</header>
 
-<section>
-<h2>Buttons <button id="edit" class="small">Edit</button></h2>
-<div id="grid" class="grid"></div>
-<p id="empty" class="muted">No buttons yet. Learn them from the original remote below.</p>
+<div class="seg" role="group" aria-label="Layout">
+<button type="button" id="vSimple" aria-pressed="true">Simple</button>
+<button type="button" id="vRemote" aria-pressed="false">Full remote</button>
+</div>
+
+<div id="simple" class="view">
+<div class="card last" aria-live="polite"><i id="lastDot"></i><div><small>Last sent</small><b id="lastName">Nothing yet</b></div></div>
+
+<section class="card">
+<h2>Power &amp; brightness</h2>
+<div class="g2">
+<button type="button" class="k off" data-n="Off"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>Off</button>
+<button type="button" class="k on" data-n="On"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></svg>On</button>
+<button type="button" class="k" data-n="Brightness Down"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 5v1M12 18v1M5 12h1M18 12h1M7 7l.7.7M16.3 16.3l.7.7M7 17l.7-.7M16.3 7.7l.7-.7"/></svg>Dimmer</button>
+<button type="button" class="k" data-n="Brightness Up"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>Brighter</button>
+</div>
 </section>
 
-<section>
-<h2>Learn a button</h2>
-<p class="muted">Point the original remote at the TSOP38238 (10&ndash;30&nbsp;cm) and press one button.</p>
-<div id="last" class="code">Waiting for a signal&hellip;</div>
-<div class="row"><input id="name" maxlength="23" placeholder="Name, e.g. ON, Red, Bright +" autocomplete="off"><button id="save" class="primary" disabled>Save</button></div>
+<section class="card">
+<h2>Colors</h2>
+<div class="g3">
+<button type="button" class="c" data-n="Red" style="--c:#d32f27">Red</button>
+<button type="button" class="c" data-n="Green" style="--c:#34b45e;--t:#15171c">Green</button>
+<button type="button" class="c" data-n="Blue" style="--c:#2f5fd0">Blue</button>
+<button type="button" class="c s" data-n="r1" aria-label="r1, orange" style="--c:#f26b3a"></button>
+<button type="button" class="c s" data-n="g1" aria-label="g1, mint" style="--c:#8fdcb4"></button>
+<button type="button" class="c s" data-n="b1" aria-label="b1, navy" style="--c:#262a3d"></button>
+<button type="button" class="c s" data-n="r2" aria-label="r2, peach" style="--c:#f5a07c"></button>
+<button type="button" class="c s" data-n="g2" aria-label="g2, aqua" style="--c:#95ddd5"></button>
+<button type="button" class="c s" data-n="b2" aria-label="b2, purple" style="--c:#8b4cc4"></button>
+<button type="button" class="c s" data-n="r3" aria-label="r3, amber" style="--c:#e3a94f"></button>
+<button type="button" class="c s" data-n="g3" aria-label="g3, cyan" style="--c:#5cc4dd"></button>
+<button type="button" class="c s" data-n="b3" aria-label="b3, pink" style="--c:#c77fa6"></button>
+<button type="button" class="c s" data-n="r4" aria-label="r4, yellow" style="--c:#f4dc3a"></button>
+<button type="button" class="c s" data-n="g4" aria-label="g4, sky blue" style="--c:#3ea6d6"></button>
+<button type="button" class="c s" data-n="b4" aria-label="b4, magenta" style="--c:#a83c98"></button>
+</div>
+<button type="button" class="c w" data-n="White" style="--c:#fff;--t:#15171c">White</button>
 </section>
 
-<section>
-<h2>Send a NEC code by hand (hex)</h2>
-<div class="row"><input id="addr" placeholder="Address, e.g. 00" autocomplete="off"><input id="cmd" placeholder="Command, e.g. 45" autocomplete="off"><button id="nec">Send</button></div>
-<p class="muted" style="margin-top:8px">A code you send here also shows up under &ldquo;Learn a button&rdquo;, so you can save it.</p>
+<section class="card">
+<h2>Effects</h2>
+<div class="g4">
+<button type="button" class="k fx" data-n="Flash"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4.5 13.5H11L10 22l8.5-11.5H12L13 2z"/></svg>Flash</button>
+<button type="button" class="k fx" data-n="Strobe"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="2.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>Strobe</button>
+<button type="button" class="k fx" data-n="Fade"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/></svg>Fade</button>
+<button type="button" class="k fx" data-n="Smooth"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9c2.5-3.5 5.5-3.5 8 0s5.5 3.5 8 0M3 15c2.5-3.5 5.5-3.5 8 0s5.5 3.5 8 0"/></svg>Smooth</button>
+</div>
 </section>
+</div>
 
-<section>
-<h2>Log</h2>
-<pre id="log"></pre>
-</section>
+<div id="remote" class="view rv" hidden>
+<p class="status" aria-live="polite"><i id="dot"></i><span id="status">Tap a button to send it</span></p>
+<div class="rc">
+<div class="ir" id="ir"></div>
+<div class="rrow rtop">
+<div class="pl">
+<button type="button" class="r br" data-n="Brightness Up" aria-label="Brightness up"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>+</button>
+<button type="button" class="r br" data-n="Brightness Down" aria-label="Brightness down"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 5v1M12 18v1M5 12h1M18 12h1M7 7l.7.7M16.3 16.3l.7.7M7 17l.7-.7M16.3 7.7l.7-.7"/></svg>&minus;</button>
+<button type="button" class="r txt ob" data-n="Off" aria-label="Off" style="--c:var(--off)">OFF</button>
+</div>
+<div class="pr"><button type="button" class="r txt" data-n="On" aria-label="On" style="--c:#d32f27">ON</button></div>
+</div>
+<div class="rrow">
+<div class="pd">
+<button type="button" class="r" data-n="Red" aria-label="Red" style="--c:#d32f27">R</button>
+<button type="button" class="r" data-n="Green" aria-label="Green" style="--c:#34b45e;--t:#15171c">G</button>
+<button type="button" class="r" data-n="Blue" aria-label="Blue" style="--c:#2f5fd0">B</button>
+<button type="button" class="r" data-n="r1" aria-label="r1, orange" style="--c:#f26b3a"></button>
+<button type="button" class="r" data-n="g1" aria-label="g1, mint" style="--c:#8fdcb4"></button>
+<button type="button" class="r" data-n="b1" aria-label="b1, navy" style="--c:#262a3d"></button>
+<button type="button" class="r" data-n="r2" aria-label="r2, peach" style="--c:#f5a07c"></button>
+<button type="button" class="r" data-n="g2" aria-label="g2, aqua" style="--c:#95ddd5"></button>
+<button type="button" class="r" data-n="b2" aria-label="b2, purple" style="--c:#8b4cc4"></button>
+<button type="button" class="r" data-n="r3" aria-label="r3, amber" style="--c:#e3a94f"></button>
+<button type="button" class="r" data-n="g3" aria-label="g3, cyan" style="--c:#5cc4dd"></button>
+<button type="button" class="r" data-n="b3" aria-label="b3, pink" style="--c:#c77fa6"></button>
+<button type="button" class="r" data-n="r4" aria-label="r4, yellow" style="--c:#f4dc3a"></button>
+<button type="button" class="r" data-n="g4" aria-label="g4, sky blue" style="--c:#3ea6d6"></button>
+<button type="button" class="r" data-n="b4" aria-label="b4, magenta" style="--c:#a83c98"></button>
+</div>
+<div class="ps">
+<button type="button" class="r wb" data-n="White" aria-label="White" style="--c:#fff;--t:#15171c">W</button>
+<button type="button" class="r m" data-n="Flash" style="--c:#5b5f67">FLASH</button>
+<button type="button" class="r m" data-n="Strobe" style="--c:#5b5f67">STROBE</button>
+<button type="button" class="r m" data-n="Fade" style="--c:#5b5f67">FADE</button>
+<button type="button" class="r m" data-n="Smooth" style="--c:#5b5f67">SMOOTH</button>
+</div>
+</div>
+</div>
+</div>
 </main>
-<div id="toast"></div>
+<div id="toast" role="status"></div>
 <script>
 const $ = id => document.getElementById(id);
-let state = null, editing = false, gridKey = '', seenSeq = null;
+const keys = [...document.querySelectorAll('[data-n]')];
+const DOT = {'off': '#1d1f24', 'on': '#d32f27', 'brightness up': '#fff', 'brightness down': '#fff'};
+let ids = new Map(), irTimer = 0;
 
-async function api(path, params) {
-  const r = await fetch(path + '?' + new URLSearchParams(params || {}), {method: 'POST'});
-  let j = {};
-  try { j = await r.json(); } catch (e) {}
-  if (!r.ok || !j.ok) throw new Error(j.msg || 'Request failed (' + r.status + ')');
-  return j;
-}
 function toast(msg) {
   const t = $('toast'); t.textContent = msg; t.style.opacity = 1;
-  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2000);
-}
-function flash(el) { el.classList.remove('flash'); void el.offsetWidth; el.classList.add('flash'); }
-
-function renderGrid() {
-  if (!state) return;
-  const g = $('grid'); g.replaceChildren();
-  for (const b of state.buttons) {
-    const key = document.createElement('div'); key.className = 'key';
-    const btn = document.createElement('button');
-    btn.textContent = b.name; btn.title = b.desc;
-    btn.onclick = async () => {
-      if (editing) return;
-      flash(btn);
-      try { await api('/api/send', {id: b.id}); } catch (e) { toast(e.message); }
-    };
-    key.append(btn);
-    if (editing) {
-      const del = document.createElement('button');
-      del.className = 'del'; del.textContent = '×'; del.title = 'Delete ' + b.name;
-      del.onclick = async () => {
-        if (!confirm('Delete "' + b.name + '"?')) return;
-        try { await api('/api/delete', {id: b.id}); await refresh(); } catch (e) { toast(e.message); }
-      };
-      key.append(del);
-    }
-    g.append(key);
-  }
-  $('empty').hidden = state.buttons.length > 0;
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2500);
 }
 
-async function refresh() {
+function setView(v) {
+  const remote = v === 'remote';
+  $('simple').hidden = remote; $('remote').hidden = !remote;
+  $('vSimple').setAttribute('aria-pressed', !remote);
+  $('vRemote').setAttribute('aria-pressed', remote);
+  try { localStorage.setItem('view', remote ? 'remote' : 'simple'); } catch (e) {}
+}
+
+const showTheme = () => document.querySelectorAll('#theme button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === themeChoice));
+document.querySelectorAll('#theme button').forEach(b => b.onclick = () => {
+  themeChoice = b.dataset.v;
+  try { localStorage.setItem('theme', themeChoice); } catch (e) {}
+  applyTheme();
+  showTheme();
+});
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+// Button names and numbers from the ESP32; buttons with no saved code are greyed out
+async function load() {
   try {
     const r = await fetch('/api/state', {cache: 'no-store'});
-    state = await r.json();
-  } catch (e) { $('net').textContent = 'offline, retrying…'; return; }
-  $('net').textContent = state.mode + ' · ' + state.ip;
-  const k = JSON.stringify(state.buttons) + editing;
-  if (k !== gridKey) { gridKey = k; renderGrid(); }
-  const L = state.last, box = $('last');
-  if (L.seq > 0) {
-    box.textContent = L.desc + (L.match ? '   (already saved as “' + L.match + '”)' : '');
-    box.classList.add('has');
-    $('save').disabled = false;
-    if (seenSeq !== null && L.seq !== seenSeq) flash(box);
-  }
-  seenSeq = L.seq;
-  $('log').textContent = state.log.slice().reverse().join('\n');
+    const s = await r.json();
+    ids = new Map();
+    for (const b of s.buttons) { const n = b.name.toLowerCase(); if (!ids.has(n)) ids.set(n, b.id); }
+    for (const k of keys) {
+      const saved = ids.has(k.dataset.n.toLowerCase());
+      k.disabled = !saved;
+      k.title = saved ? k.dataset.n : k.dataset.n + ' (not saved)';
+    }
+  } catch (e) {}  // no connection: the buttons stay usable and say so when tapped
 }
 
-$('save').onclick = async () => {
-  const name = $('name').value.trim();
-  if (!name) { $('name').focus(); toast('Type a name first'); return; }
+function showSent(k) {
+  const n = k.dataset.n, c = k.style.getPropertyValue('--c') || DOT[n.toLowerCase()] || '#5b5f67';
+  const dot = c.indexOf('var(') === 0 ? DOT[n.toLowerCase()] : c;
+  $('lastName').textContent = n; $('lastDot').style.background = dot;
+  $('status').textContent = 'Sent “' + n + '”'; $('dot').style.background = dot;
+  for (const x of keys) x.classList.toggle('sel', x.dataset.n === n);
+  const ir = $('ir'); ir.classList.add('lit');
+  clearTimeout(irTimer); irTimer = setTimeout(() => ir.classList.remove('lit'), 260);
+}
+
+async function send(k) {
+  if (!ids.size) await load();
+  const id = ids.get(k.dataset.n.toLowerCase());
+  if (id === undefined) { toast(ids.size ? '“' + k.dataset.n + '” is not saved' : 'No connection to the IR remote'); return; }
   try {
-    await api('/api/save', {name, seq: state.last.seq});
-    $('name').value = ''; toast('Saved “' + name + '”'); await refresh();
-  } catch (e) { toast(e.message); }
-};
-$('name').onkeydown = e => { if (e.key === 'Enter') $('save').click(); };
-$('nec').onclick = async () => {
-  try { await api('/api/nec', {addr: $('addr').value, cmd: $('cmd').value}); toast('Sent'); await refresh(); }
-  catch (e) { toast(e.message); }
-};
-$('edit').onclick = () => {
-  editing = !editing; $('edit').textContent = editing ? 'Done' : 'Edit';
-  gridKey = JSON.stringify(state ? state.buttons : []) + editing; renderGrid();
-};
-refresh(); setInterval(refresh, 1000);
+    const r = await fetch('/api/send?id=' + id, {method: 'POST'});
+    let j = {};
+    try { j = await r.json(); } catch (e) {}
+    if (!r.ok || !j.ok) throw new Error(j.msg || 'Request failed (' + r.status + ')');
+    showSent(k);
+  } catch (e) {
+    toast(e instanceof TypeError ? 'No connection to the IR remote' : e.message);
+    load();  // the saved buttons may have changed
+  }
+}
+
+document.addEventListener('click', e => {
+  const k = e.target.closest('[data-n]');
+  if (k && !k.disabled) send(k);
+});
+$('vSimple').onclick = () => setView('simple');
+$('vRemote').onclick = () => setView('remote');
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+
+let view = 'simple';
+try { view = localStorage.getItem('view') || 'simple'; } catch (e) {}
+setView(view);
+showTheme();
+load();
 </script>
 </body>
 </html>

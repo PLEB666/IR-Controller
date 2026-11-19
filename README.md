@@ -4,7 +4,7 @@ This turns an ESP32-C6-DevKitC-1 into a **learning IR remote** for the light, in
 
 1. **`IR_Learn`**: the **TSOP38238** reads every button of the light's original remote. You type a name for each one in the Serial Monitor, and it's saved in the ESP32's flash.
 2. **`IR_Transmit`**: sends the saved buttons through the **IR333-A** IR LED, driven by the **2N2222A** transistor. Pick a button by number or name, send them `all`, or press BOOT for the next one, and check that the light reacts.
-3. **`IR_Remote`** (optional): a web page on your phone with one button per saved code.
+3. **`IR_Remote`** (optional): a web page on your phone that works like the original remote, as a simple layout or as a copy of the full remote, in light or dark. With your Wi-Fi it's always at **http://192.168.178.41**.
 
 All three sketches share `ir_common.h` (an identical copy is in each folder) and the same saved buttons.
 
@@ -13,8 +13,8 @@ You don't wire anything to the LED strip or its 12 V controller. The ESP32 talks
 📄 **Documentation, with a hole-by-hole 400-point breadboard layout for the learn and transmit codes:** [docs/IR_Remote_Documentation.pdf](docs/IR_Remote_Documentation.pdf) (HTML: [docs/IR_Remote_Documentation.html](docs/IR_Remote_Documentation.html)).
 
 > **Do you still have the original remote?** The learning step needs it. Most cheap RGB light controllers
-> use the **NEC** IR protocol. If you don't have the remote, the page also lets you type NEC address/command
-> codes by hand to try them.
+> use the **NEC** IR protocol. If you don't have the remote, the web remote's `/tools` page lets you type NEC
+> address/command codes by hand to try them.
 
 ## The light
 
@@ -121,18 +121,22 @@ Codes of the remote, with the names given in `IR_Learn` (NEC address `01`, comma
 4. **Learn:** upload `IR_Learn/IR_Learn.ino`. Press each button on the remote, type a name, press Enter. A button that's already saved isn't saved again: it says *Key already registered*, Enter goes on, `r` renames it. `list` shows what's saved and marks buttons saved twice.
 5. **Test:** upload `IR_Transmit/IR_Transmit.ino`. Type `1` to send button #1, `all` to send them all, or press BOOT on the board.
 6. **Web remote (optional):** for your home Wi-Fi, copy `IR_Remote/secrets_example.h` to `IR_Remote/secrets.h` and enter the name and password (**2.4 GHz** only). `secrets.h` is in `.gitignore`, so it never goes to GitHub. Without it, the ESP32 makes its own network. Upload `IR_Remote/IR_Remote.ino`, then open the web page:
-   - **With your Wi-Fi:** the Serial Monitor prints the address, e.g. `http://192.168.1.57`. `http://irremote.local` usually works too.
+   - **With your Wi-Fi:** **http://192.168.178.41**. The sketch always uses this address (`FIXED_IP` at the top of `IR_Remote.ino`, router `192.168.178.1`). No other device may use it, so reserve it for the remote in the router or pick one outside the router's DHCP range. `USE_FIXED_IP = false` lets the router hand out the address instead; the Serial Monitor then prints it. `http://irremote.local` usually works too.
    - **Without Wi-Fi settings, or if it can't connect:** join the Wi-Fi network **IR-Remote** (password `irremote`) and open **http://192.168.4.1**. Your phone may warn that there's no internet; stay connected anyway.
 
 ## Using it
 
-1. **Learn:** hold the original remote 10–30 cm from the TSOP38238 and press a button. The code appears in the Serial Monitor and under **Learn a button** on the page, e.g. `NEC addr 0x00 cmd 0x45`. Type a name and press **Save**. Repeat for every button you want.
-2. **Use:** aim the IR333-A at the light controller's IR receiver (the small dark bulb on the cable or the controller box) and tap a button on the page.
-3. **Edit:** the **Edit** button shows × marks so you can delete buttons. Up to 40 buttons are stored.
+1. **Use:** aim the IR333-A at the light controller's IR receiver (the small dark bulb on the cable or the controller box) and tap a button on the page.
+   - **Simple** (the default): On/Off, Dimmer/Brighter, the colours (Red, Green and Blue with their names, the 12 shades below without), White and the four effects.
+   - **Full remote:** all 24 buttons in the same places and colours as on the original remote.
+   - **Auto / Light / Dark** at the top sets the colour theme; Auto follows the phone. The phone remembers both choices.
+   - The page shows what it sent last, not what the light is doing: IR only goes one way.
+2. **Names:** each button on the page sends the saved button with the same name from the table above (`On`, `Brightness Up`, `r1`…; upper or lower case doesn't matter). A button whose name isn't saved is greyed out.
+3. **Learn, delete, log:** open **http://192.168.178.41/tools** (the remote page doesn't link to it). Hold the original remote 10–30 cm from the TSOP38238 and press a button; the code appears under **Learn a button**, e.g. `NEC addr 0x01 cmd 0x87`. Type a name and press **Save**. **Edit** shows × marks to delete buttons. Up to 40 buttons are stored. The page also sends NEC codes typed by hand and shows the log.
 
 ### Self-test
 
-When you press a button on the page, the TSOP usually catches a reflection of the ESP32's own signal. If the log shows **"Loopback OK"**, the LED, transistor and timing are all working.
+When you press a button on the page, the TSOP usually catches a reflection of the ESP32's own signal. If the log on `/tools` shows **"Loopback OK"**, the LED, transistor and timing are all working.
 
 You can also look at the IR LED through a **phone camera** while you send. Most front cameras show the invisible IR flash as a purple-white blink. Many iPhone rear cameras filter IR out, so try the front camera.
 
@@ -145,8 +149,10 @@ You can also look at the IR LED through a **phone camera** while you send. Most 
 | Different code every time for the same button / random codes | Strong sunlight, fluorescent or LED lamp flicker. Shade the sensor and add C1. |
 | Page sends but the light doesn't react | Aim more carefully (20° beam). Check the 2N2222A orientation, then the LED polarity. Try the "Loopback OK" self-test. For more range use R2 = 33 Ω. |
 | Short range only | Usually the 2N2222A collector/emitter are swapped, or the LED is on 3V3 instead of 5V. |
+| A button on the page is greyed out | No saved button has that name. Save it in `IR_Learn` or on `/tools` under the name from the table above. |
+| Page doesn't open at 192.168.178.41 | Phone on the same Wi-Fi? Another device may have the address: reserve it for the remote in the router, change `FIXED_IP`, or set `USE_FIXED_IP = false` and use the address from the Serial Monitor. |
 | Upload fails | Hold **BOOT**, tap **RESET**, release **BOOT**, then upload again. |
-| Serial Monitor is empty | Use the **UART** USB port, or enable **USB CDC On Boot** (see Software step 5). Baud rate 115200. |
+| Serial Monitor is empty | Use the **UART** USB port, or enable **USB CDC On Boot** (see Software step 3). Baud rate 115200. |
 
 ## How it works
 
@@ -154,6 +160,7 @@ You can also look at the IR LED through a **phone camera** while you send. Most 
   - **Receive:** RMT measures the TSOP's output pulses in 1 µs steps. A frame ends after 12 ms of silence. The firmware decodes NEC (9 ms + 4.5 ms header, 32 bits, LSB first) or keeps the raw timings.
   - **Transmit:** RMT generates the pulses and mixes in the 38 kHz, 33 % duty carrier in hardware.
 - Buttons are stored in NVS (the ESP32's flash key-value store), so they survive power cycles and re-uploads. They're lost only if you erase the flash.
+- Web pages: `/` the remote (`IR_Remote/web_page.h`), `/tools` learn, delete, NEC by hand, log (`IR_Remote/tools_page.h`). Plain HTML and JavaScript, nothing loaded from the internet.
 - Web API, if you want to automate it (Home Assistant, scripts…):
   - `GET /api/state`: buttons, last received code, log
   - `POST /api/send?id=N`: send button N

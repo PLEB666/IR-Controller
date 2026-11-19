@@ -1,9 +1,12 @@
 /*
   IR_Remote - step 3 (everyday use): web remote for the light.
 
-  A web page (phone/PC on the same Wi-Fi) shows the saved buttons; tap one to send it.
-  It also learns new buttons, like IR_Learn. It uses the same storage as IR_Learn and
-  IR_Transmit, so everything saved there shows up here.
+  A web page (phone/PC on the same Wi-Fi) is the remote: tap a button to send it. It has two
+  layouts, "Simple" (On/Off, brightness, Red/Green/Blue/White, effects) and "Full remote" (all
+  24 buttons as on the original). Each button sends the saved button with the same name.
+  /tools lists all saved buttons (send, delete), learns new ones like IR_Learn, sends a NEC code
+  typed by hand and shows the log. It uses the same storage as IR_Learn and IR_Transmit, so
+  everything saved there shows up here.
 
   Hardware (full breadboard, see the guide):
     GPIO2  -> 1 kOhm -> 2N2222A base     (IR333-A + 47 Ohm from 5V on the collector)
@@ -23,6 +26,7 @@
 #include <stdarg.h>
 #include "ir_common.h"
 #include "web_page.h"
+#include "tools_page.h"
 
 // ============================ User settings ============================
 #if __has_include("secrets.h")
@@ -37,6 +41,14 @@
 #define AP_SSID   "IR-Remote"  // own Wi-Fi network, used when WIFI_SSID is empty or unreachable
 #define AP_PASS   "irremote"   // at least 8 characters
 #define HOSTNAME  "irremote"   // -> http://irremote.local
+
+// With your Wi-Fi the remote always uses this address, so the page stays at http://192.168.178.41/.
+// No other device may use it: reserve it for the remote in the router, or pick one outside the
+// router's DHCP range. false = the router hands out the address (DHCP).
+constexpr bool USE_FIXED_IP = true;
+const IPAddress FIXED_IP(192, 168, 178, 41);
+const IPAddress ROUTER_IP(192, 168, 178, 1);  // gateway, also asked for names (DNS)
+const IPAddress SUBNET_MASK(255, 255, 255, 0);
 // =======================================================================
 
 constexpr int LOG_LINES = 15;
@@ -222,6 +234,8 @@ void startNetwork() {
   bool connected = false;
   if (strlen(WIFI_SSID) > 0) {
     WiFi.mode(WIFI_STA);
+    if (USE_FIXED_IP && !WiFi.config(FIXED_IP, ROUTER_IP, SUBNET_MASK, ROUTER_IP))
+      logMsg("The fixed address could not be set - the router gives one instead");
     WiFi.begin(WIFI_SSID, WIFI_PASS);
     Serial.printf("Connecting to Wi-Fi \"%s\"", WIFI_SSID);
     for (uint32_t t0 = millis(); WiFi.status() != WL_CONNECTED && millis() - t0 < 20000;) {
@@ -246,6 +260,7 @@ void startNetwork() {
   if (MDNS.begin(HOSTNAME)) MDNS.addService("http", "tcp", 80);
 
   server.on("/", HTTP_GET, [] { server.send_P(200, "text/html", INDEX_HTML); });
+  server.on("/tools", HTTP_GET, [] { server.send_P(200, "text/html", TOOLS_HTML); });
   server.on("/api/state", HTTP_GET, handleState);
   server.on("/api/send", HTTP_POST, handleSend);
   server.on("/api/save", HTTP_POST, handleSave);
