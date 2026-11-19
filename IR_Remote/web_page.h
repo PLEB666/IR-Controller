@@ -1,7 +1,7 @@
 #pragma once
 // Remote page served at "/". Two layouts, switched at the top (the choice is remembered on the phone):
 //   Simple      - On/Off, brightness, all 16 colours and the four effects (default)
-//   Full remote - all 24 buttons where they are on the original remote
+//   Full remote - all 24 buttons where they are on the Tween Light remote, same panels and colours
 // Auto / Light / Dark theme in the header, like the CO2 monitor's page (also remembered).
 // Each button sends the saved button with the same name (not case-sensitive), e.g. "On", "r1",
 // "Brightness Up". A button whose name isn't saved is greyed out.
@@ -27,10 +27,10 @@ applyTheme();
 <style>
 :root{--bg:#eef0f3;--card:#fff;--fg:#15171c;--muted:#5d6474;--line:#e2e5eb;--key:#eef1f6;--keyline:#dfe3ea;--accent:#1f5bd6;
 --segbg:#e1e4e9;--segon:#fff;--off:#1d1f24;--offline:#1d1f24;--swline:#d5d8de;
---rbody:#f6f6f3;--redge:#1e2025;--rstrip:#e1e3e7;--rpanel:#3a3d44;--rbtn:#fff;--rbtnline:#c9cdd4;--rir:#2b2e35;--rshadow:rgba(20,23,28,.18);color-scheme:light}
+--rbody:#f6f6f3;--redge:#1e2025;--rpanel:#4b4f55;--rbtn:#fff;--rbtnline:#c9cdd4;--rir:#2b2e35;--rshadow:rgba(20,23,28,.18);color-scheme:light}
 :root[data-theme=dark]{--bg:#0f1216;--card:#171b21;--fg:#e6e8eb;--muted:#9aa2ad;--line:#2a3039;--key:#222831;--keyline:#2f3640;--accent:#4b93ea;
 --segbg:#1d2229;--segon:#2a3039;--off:#07090b;--offline:#3a414c;--swline:#3a414c;
---rbody:#1c2026;--redge:#2a3039;--rstrip:#262c34;--rpanel:#111418;--rbtn:#e6e8eb;--rbtnline:#e6e8eb;--rir:#07090b;--rshadow:rgba(0,0,0,.5);color-scheme:dark}
+--rbody:#1c2026;--redge:#2a3039;--rpanel:#111418;--rbtn:#e6e8eb;--rbtnline:#e6e8eb;--rir:#07090b;--rshadow:rgba(0,0,0,.5);color-scheme:dark}
 *{box-sizing:border-box}
 html{-webkit-text-size-adjust:100%}
 body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
@@ -76,26 +76,27 @@ h2{margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.07em;text-tran
 .c.w{width:100%;margin-top:8px;height:46px;border:1px solid var(--swline);padding-bottom:7px}
 #simple .sel{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--accent)}
 
-/* Full remote: same places and colours as the original remote */
+/* Full remote: the Tween Light remote - same places, panels and colours as the original.
+   4 columns x 6 rows; the dark panels (.pn) sit behind the buttons in the same grid:
+   brightness | OFF ON, then an L-shaped colour panel (R G B W, and the 12 shades below R G B).
+   FLASH..SMOOTH sit on the white body under W. */
 .rv{align-items:center;padding-top:8px}
 .status{margin:0;display:flex;align-items:center;gap:8px;font-size:15px;min-height:24px}
 .status i{width:14px;height:14px;border-radius:50%;border:1px solid var(--swline);background:transparent}
-.rc{--b:clamp(40px,calc((100vw - 146px) / 4),54px);background:var(--rbody);border:9px solid var(--redge);border-radius:34px;padding:16px 14px 26px;box-shadow:0 18px 40px var(--rshadow);display:flex;flex-direction:column;gap:14px}
+.rc{--b:clamp(40px,calc((100vw - 146px) / 4),54px);background:var(--rbody);border:9px solid var(--redge);border-radius:34px;padding:16px 26px 26px;box-shadow:0 18px 40px var(--rshadow);display:flex;flex-direction:column;gap:14px}
 .ir{align-self:center;width:46px;height:8px;border-radius:4px;background:var(--rir);transition:background .1s,box-shadow .1s}
 .ir.lit{background:#ff5a4a;box-shadow:0 0 14px 4px rgba(255,90,74,.7)}
-.rrow{display:flex;gap:12px;align-items:flex-start;--gap:var(--rstrip);--ring:var(--accent)}
-.rtop{background:var(--rstrip);border-radius:20px;padding:9px 0}
-.pl{width:calc(3 * var(--b) + 38px);padding:0 9px;display:flex;gap:10px}
-.pr{width:calc(var(--b) + 18px);padding:0 9px;display:flex}
-.pd{width:calc(3 * var(--b) + 38px);padding:9px;background:var(--rpanel);border-radius:20px;display:grid;grid-template-columns:repeat(3,var(--b));gap:10px;--gap:var(--rpanel);--ring:#fff}
-.ps{width:calc(var(--b) + 18px);padding:9px;background:var(--rstrip);border-radius:20px;display:flex;flex-direction:column;gap:10px}
-.r{width:var(--b);height:var(--b);border-radius:50%;border:0;padding:0;background:var(--c);color:var(--t,#fff);font-size:calc(var(--b) * .35);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
-.r.txt{font-size:14px;font-weight:800;letter-spacing:.02em}
+.rg{position:relative;display:grid;grid-template-columns:repeat(4,var(--b));grid-auto-rows:var(--b);gap:12px;padding:4px;--gap:var(--rpanel);--ring:#fff}
+.pn{position:absolute;inset:-4px;background:var(--rpanel);border-radius:calc(var(--b) * .3)}
+.p1{grid-area:1/1/2/3}.p2{grid-area:1/3/2/5}.p3{grid-area:2/1/3/5}.p4{grid-area:2/1/7/4}
+.p4::after{content:"";position:absolute;left:100%;top:calc(var(--b) + 8px);width:12px;height:12px;background:radial-gradient(circle at 100% 100%,transparent 11.5px,var(--rpanel) 12px)}
+.r{position:relative;width:var(--b);height:var(--b);border-radius:50%;border:0;padding:0;background:var(--c);color:var(--t,#fff);font-size:calc(var(--b) * .35);font-weight:700;display:flex;align-items:center;justify-content:center;flex:none}
+.r.txt{font-size:calc(var(--b) * .3);font-weight:800;letter-spacing:.02em}
 .r.ob{border:1px solid var(--offline)}
-.r.m{font-size:max(9px,calc(var(--b) * .2))}
+.r.m{font-size:max(8px,calc(var(--b) * .19));letter-spacing:-.02em;--t:#15171c;--gap:var(--rbody);--ring:var(--accent)}
 .r.wb{border:1px solid #c9cdd4}
-.r.br{flex-direction:column;gap:1px;background:var(--rbtn);border:1px solid var(--rbtnline);color:#15171c;font-size:13px;font-weight:800;line-height:1}
-.r.br svg{width:22px;height:22px;stroke-width:1.8}
+.r.br{background:var(--rbtn);border:1px solid var(--rbtnline);color:#15171c}
+.r.br svg{width:calc(var(--b) * .62);height:calc(var(--b) * .62);stroke-width:1.7}
 .rc .sel{box-shadow:0 0 0 3px var(--gap),0 0 0 5px var(--ring)}
 
 #toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:8px 14px;border-radius:9px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;max-width:90vw}
@@ -132,20 +133,20 @@ h2{margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.07em;text-tran
 <h2>Colors</h2>
 <div class="g3">
 <button type="button" class="c" data-n="Red" style="--c:#d32f27">Red</button>
-<button type="button" class="c" data-n="Green" style="--c:#34b45e;--t:#15171c">Green</button>
-<button type="button" class="c" data-n="Blue" style="--c:#2f5fd0">Blue</button>
-<button type="button" class="c s" data-n="r1" aria-label="r1, orange" style="--c:#f26b3a"></button>
-<button type="button" class="c s" data-n="g1" aria-label="g1, mint" style="--c:#8fdcb4"></button>
-<button type="button" class="c s" data-n="b1" aria-label="b1, navy" style="--c:#262a3d"></button>
-<button type="button" class="c s" data-n="r2" aria-label="r2, peach" style="--c:#f5a07c"></button>
-<button type="button" class="c s" data-n="g2" aria-label="g2, aqua" style="--c:#95ddd5"></button>
-<button type="button" class="c s" data-n="b2" aria-label="b2, purple" style="--c:#8b4cc4"></button>
-<button type="button" class="c s" data-n="r3" aria-label="r3, amber" style="--c:#e3a94f"></button>
-<button type="button" class="c s" data-n="g3" aria-label="g3, cyan" style="--c:#5cc4dd"></button>
-<button type="button" class="c s" data-n="b3" aria-label="b3, pink" style="--c:#c77fa6"></button>
-<button type="button" class="c s" data-n="r4" aria-label="r4, yellow" style="--c:#f4dc3a"></button>
-<button type="button" class="c s" data-n="g4" aria-label="g4, sky blue" style="--c:#3ea6d6"></button>
-<button type="button" class="c s" data-n="b4" aria-label="b4, magenta" style="--c:#a83c98"></button>
+<button type="button" class="c" data-n="Green" style="--c:#23893f">Green</button>
+<button type="button" class="c" data-n="Blue" style="--c:#1f4aa8">Blue</button>
+<button type="button" class="c s" data-n="r1" aria-label="r1, red-orange" style="--c:#ef4b1d"></button>
+<button type="button" class="c s" data-n="g1" aria-label="g1, green" style="--c:#2ea044"></button>
+<button type="button" class="c s" data-n="b1" aria-label="b1, blue" style="--c:#2366cc"></button>
+<button type="button" class="c s" data-n="r2" aria-label="r2, orange" style="--c:#f6721f"></button>
+<button type="button" class="c s" data-n="g2" aria-label="g2, turquoise" style="--c:#27b6c6"></button>
+<button type="button" class="c s" data-n="b2" aria-label="b2, purple" style="--c:#75307c"></button>
+<button type="button" class="c s" data-n="r3" aria-label="r3, light orange" style="--c:#f8a127"></button>
+<button type="button" class="c s" data-n="g3" aria-label="g3, teal blue" style="--c:#1690ae"></button>
+<button type="button" class="c s" data-n="b3" aria-label="b3, magenta" style="--c:#b2398f"></button>
+<button type="button" class="c s" data-n="r4" aria-label="r4, yellow" style="--c:#f5d02a"></button>
+<button type="button" class="c s" data-n="g4" aria-label="g4, dark teal" style="--c:#0f6870"></button>
+<button type="button" class="c s" data-n="b4" aria-label="b4, pink" style="--c:#ec5c9b"></button>
 </div>
 <button type="button" class="c w" data-n="White" style="--c:#fff;--t:#15171c">White</button>
 </section>
@@ -165,40 +166,32 @@ h2{margin:0 0 10px;font-size:12px;font-weight:700;letter-spacing:.07em;text-tran
 <p class="status" aria-live="polite"><i id="dot"></i><span id="status">Tap a button to send it</span></p>
 <div class="rc">
 <div class="ir" id="ir"></div>
-<div class="rrow rtop">
-<div class="pl">
-<button type="button" class="r br" data-n="Brightness Up" aria-label="Brightness up"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></svg>+</button>
-<button type="button" class="r br" data-n="Brightness Down" aria-label="Brightness down"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M12 5v1M12 18v1M5 12h1M18 12h1M7 7l.7.7M16.3 16.3l.7.7M7 17l.7-.7M16.3 7.7l.7-.7"/></svg>&minus;</button>
+<div class="rg">
+<i class="pn p1"></i><i class="pn p2"></i><i class="pn p3"></i><i class="pn p4"></i>
+<button type="button" class="r br" data-n="Brightness Up" aria-label="Brightness up"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5.4l3-2.6 3 2.6"/><circle cx="12" cy="14.5" r="3.2"/><path d="M12 8v1.5M12 19.5v1.6M5.4 14.5H7M17 14.5h1.6M7.4 9.9l1.1 1.1M15.5 18l1.1 1.1M7.4 19.1l1.1-1.1M15.5 11l1.1-1.1"/></svg></button>
+<button type="button" class="r br" data-n="Brightness Down" aria-label="Brightness down"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18.6l3 2.6 3-2.6"/><circle cx="12" cy="9.5" r="3.2"/><path d="M12 2.9v1.6M12 14.5V16M5.4 9.5H7M17 9.5h1.6M7.4 4.9L8.5 6M15.5 13l1.1 1.1M7.4 14.1L8.5 13M15.5 6l1.1-1.1"/></svg></button>
 <button type="button" class="r txt ob" data-n="Off" aria-label="Off" style="--c:var(--off)">OFF</button>
-</div>
-<div class="pr"><button type="button" class="r txt" data-n="On" aria-label="On" style="--c:#d32f27">ON</button></div>
-</div>
-<div class="rrow">
-<div class="pd">
-<button type="button" class="r" data-n="Red" aria-label="Red" style="--c:#d32f27">R</button>
-<button type="button" class="r" data-n="Green" aria-label="Green" style="--c:#34b45e;--t:#15171c">G</button>
-<button type="button" class="r" data-n="Blue" aria-label="Blue" style="--c:#2f5fd0">B</button>
-<button type="button" class="r" data-n="r1" aria-label="r1, orange" style="--c:#f26b3a"></button>
-<button type="button" class="r" data-n="g1" aria-label="g1, mint" style="--c:#8fdcb4"></button>
-<button type="button" class="r" data-n="b1" aria-label="b1, navy" style="--c:#262a3d"></button>
-<button type="button" class="r" data-n="r2" aria-label="r2, peach" style="--c:#f5a07c"></button>
-<button type="button" class="r" data-n="g2" aria-label="g2, aqua" style="--c:#95ddd5"></button>
-<button type="button" class="r" data-n="b2" aria-label="b2, purple" style="--c:#8b4cc4"></button>
-<button type="button" class="r" data-n="r3" aria-label="r3, amber" style="--c:#e3a94f"></button>
-<button type="button" class="r" data-n="g3" aria-label="g3, cyan" style="--c:#5cc4dd"></button>
-<button type="button" class="r" data-n="b3" aria-label="b3, pink" style="--c:#c77fa6"></button>
-<button type="button" class="r" data-n="r4" aria-label="r4, yellow" style="--c:#f4dc3a"></button>
-<button type="button" class="r" data-n="g4" aria-label="g4, sky blue" style="--c:#3ea6d6"></button>
-<button type="button" class="r" data-n="b4" aria-label="b4, magenta" style="--c:#a83c98"></button>
-</div>
-<div class="ps">
+<button type="button" class="r txt" data-n="On" aria-label="On" style="--c:#d32f27">ON</button>
+<button type="button" class="r" data-n="Red" aria-label="Red" style="--c:#d32f27;--t:#15171c">R</button>
+<button type="button" class="r" data-n="Green" aria-label="Green" style="--c:#23893f;--t:#15171c">G</button>
+<button type="button" class="r" data-n="Blue" aria-label="Blue" style="--c:#1f4aa8;--t:#15171c">B</button>
 <button type="button" class="r wb" data-n="White" aria-label="White" style="--c:#fff;--t:#15171c">W</button>
-<button type="button" class="r m" data-n="Flash" style="--c:#5b5f67">FLASH</button>
-<button type="button" class="r m" data-n="Strobe" style="--c:#5b5f67">STROBE</button>
-<button type="button" class="r m" data-n="Fade" style="--c:#5b5f67">FADE</button>
-<button type="button" class="r m" data-n="Smooth" style="--c:#5b5f67">SMOOTH</button>
-</div>
-</div>
+<button type="button" class="r" data-n="r1" aria-label="r1, red-orange" style="--c:#ef4b1d"></button>
+<button type="button" class="r" data-n="g1" aria-label="g1, green" style="--c:#2ea044"></button>
+<button type="button" class="r" data-n="b1" aria-label="b1, blue" style="--c:#2366cc"></button>
+<button type="button" class="r m" data-n="Flash" style="--c:#8d9295">FLASH</button>
+<button type="button" class="r" data-n="r2" aria-label="r2, orange" style="--c:#f6721f"></button>
+<button type="button" class="r" data-n="g2" aria-label="g2, turquoise" style="--c:#27b6c6"></button>
+<button type="button" class="r" data-n="b2" aria-label="b2, purple" style="--c:#75307c"></button>
+<button type="button" class="r m" data-n="Strobe" style="--c:#8d9295">STROBE</button>
+<button type="button" class="r" data-n="r3" aria-label="r3, light orange" style="--c:#f8a127"></button>
+<button type="button" class="r" data-n="g3" aria-label="g3, teal blue" style="--c:#1690ae"></button>
+<button type="button" class="r" data-n="b3" aria-label="b3, magenta" style="--c:#b2398f"></button>
+<button type="button" class="r m" data-n="Fade" style="--c:#8d9295">FADE</button>
+<button type="button" class="r" data-n="r4" aria-label="r4, yellow" style="--c:#f5d02a"></button>
+<button type="button" class="r" data-n="g4" aria-label="g4, dark teal" style="--c:#0f6870"></button>
+<button type="button" class="r" data-n="b4" aria-label="b4, pink" style="--c:#ec5c9b"></button>
+<button type="button" class="r m" data-n="Smooth" style="--c:#8d9295">SMOOTH</button>
 </div>
 </div>
 </main>

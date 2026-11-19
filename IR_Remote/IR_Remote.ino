@@ -4,17 +4,17 @@
   A web page (phone/PC on the same Wi-Fi) is the remote: tap a button to send it. It has two
   layouts, "Simple" (On/Off, brightness, Red/Green/Blue/White, effects) and "Full remote" (all
   24 buttons as on the original). Each button sends the saved button with the same name.
-  /tools lists all saved buttons (send, delete), learns new ones like IR_Learn, sends a NEC code
-  typed by hand and shows the log. It uses the same storage as IR_Learn and IR_Transmit, so
-  everything saved there shows up here.
+  /tools lists all saved buttons (send, delete), sends a NEC code typed by hand (and saves it
+  under a name) and shows the log. It uses the same storage as IR_Learn and IR_Transmit, so
+  everything saved there shows up here. Buttons of the original remote are learned with IR_Learn.
 
-  Hardware (full breadboard, see the guide):
-    GPIO2  -> 1 kOhm -> 2N2222A base     (IR333-A + 47 Ohm from 5V on the collector)
-    GPIO3  <- TSOP38238 OUT              (TSOP powered from 3V3 - NOT 5V)
+  Hardware: only the transmitter part (see the guide). This sketch doesn't use an IR receiver.
+    GPIO2  -> 1 kOhm -> 2N2222A base     (IR333-A + 2 x 100 Ohm side by side from 5V on the collector)
 
   Wi-Fi: copy secrets_example.h to secrets.h (same folder) and enter your network there.
   secrets.h is in .gitignore, so the password never goes to GitHub. Without secrets.h the
-  ESP32 makes its own Wi-Fi network (AP_SSID below).
+  sketch doesn't compile. While it still has the example name, or if the network can't be
+  reached, the ESP32 makes its own Wi-Fi network (AP_SSID below).
 
   Board: "ESP32C6 Dev Module". Serial Monitor: 115200 baud.
 */
@@ -30,15 +30,11 @@
 
 // ============================ User settings ============================
 #if __has_include("secrets.h")
-#include "secrets.h"           // WIFI_SSID and WIFI_PASS of your 2.4 GHz network
+#include "secrets.h"
+#else
+#error "secrets.h is missing: copy secrets_example.h to secrets.h and enter your Wi-Fi name and password"
 #endif
-#ifndef WIFI_SSID
-#define WIFI_SSID ""           // no secrets.h: use the access point below
-#endif
-#ifndef WIFI_PASS
-#define WIFI_PASS ""
-#endif
-#define AP_SSID   "IR-Remote"  // own Wi-Fi network, used when WIFI_SSID is empty or unreachable
+#define AP_SSID   "IR-Remote"  // own Wi-Fi network: secrets.h has the example name, or your network is unreachable
 #define AP_PASS   "irremote"   // at least 8 characters
 #define HOSTNAME  "irremote"   // -> http://irremote.local
 
@@ -54,9 +50,8 @@ const IPAddress SUBNET_MASK(255, 255, 255, 0);
 constexpr int LOG_LINES = 15;
 
 WebServer server(80);
-ir::Code lastCode;     // last code received from a remote (or typed on the web page)
-uint32_t lastSeq = 0;  // increments on every new code, lets the page notice new codes
-bool irReady = false;
+ir::Code lastCode;     // last NEC code typed on /tools, can be saved under a name
+uint32_t lastSeq = 0;  // increments on every typed code, lets the page notice new codes
 
 String logLines[LOG_LINES];
 int logHead = 0, logCount = 0;
@@ -99,25 +94,6 @@ String jsonEscape(const char *s) {
 const char *matchName(const ir::Code &c) {
   int slot = c.type == ir::CODE_NONE ? -1 : ir::findButton(c);
   return slot >= 0 ? ir::buttons[slot].name : "";
-}
-
-void processReception() {
-  ir::Code c;
-  switch (ir::poll(c)) {
-    case ir::Rx::EchoMatch:
-      logMsg("Loopback OK - the receiver saw our own signal");
-      break;
-    case ir::Rx::NewCode: {
-      lastCode = c;
-      lastSeq++;
-      const char *match = matchName(c);
-      logMsg("Received %s%s%s%s", ir::describe(c).c_str(), *match ? " (saved as \"" : "", match, *match ? "\")" : "");
-      ir::printDetails(Serial, c);
-      break;
-    }
-    default:
-      break;
-  }
 }
 
 // ------------------------------------------------------------------ web server
@@ -192,9 +168,9 @@ void handleSend() {
 }
 
 void handleSave() {
-  if (lastCode.type == ir::CODE_NONE) return replyError(400, "Nothing received yet - press a button on the remote first");
+  if (lastCode.type == ir::CODE_NONE) return replyError(400, "Nothing to save yet - send a NEC code first");
   if (server.hasArg("seq") && (uint32_t)server.arg("seq").toInt() != lastSeq)
-    return replyError(409, "A newer code just arrived - check it and press Save again");
+    return replyError(409, "Another code was just sent - check it and press Save again");
   int slot = ir::addButton(server.arg("name").c_str(), lastCode);
   if (slot == -1) return replyError(507, "All 40 button slots are used - delete one first");
   if (slot < 0) return replyError(507, "Flash storage is full - delete some buttons");
@@ -223,7 +199,7 @@ void handleNec() {
 
   ir::Code code = ir::makeNEC(addr, cmd);
   if (!ir::send(code)) return replyError(500, "IR transmit failed");
-  lastCode = code;  // so it can be saved under "Learn a button"
+  lastCode = code;  // so it can be saved under a name
   lastSeq++;
   logMsg("Sent typed code %s", ir::describe(code).c_str());
   replyOk();
@@ -232,11 +208,13 @@ void handleNec() {
 void startNetwork() {
   WiFi.setHostname(HOSTNAME);
   bool connected = false;
-  if (strlen(WIFI_SSID) > 0) {
+  if (strlen(WIFI_SSID) == 0 || strcmp(WIFI_SSID, "your-wifi-name") == 0) {
+    logMsg("Wi-Fi: enter your network in secrets.h - starting own access point");
+  } else {
     WiFi.mode(WIFI_STA);
     if (USE_FIXED_IP && !WiFi.config(FIXED_IP, ROUTER_IP, SUBNET_MASK, ROUTER_IP))
       logMsg("The fixed address could not be set - the router gives one instead");
-    WiFi.begin(WIFI_SSID, WIFI_PASS);
+    WiFi.begin(WIFI_SSID, WIFI_PASSWORD);
     Serial.printf("Connecting to Wi-Fi \"%s\"", WIFI_SSID);
     for (uint32_t t0 = millis(); WiFi.status() != WL_CONNECTED && millis() - t0 < 20000;) {
       delay(250);
@@ -277,22 +255,17 @@ void setup() {
   delay(300);
   Serial.println();
   Serial.println("=== ESP32-C6 IR Remote (web) ===");
-  Serial.printf("IR LED (via 2N2222A): GPIO%d    IR receiver (TSOP38238): GPIO%d\n", IR_TX_PIN, IR_RX_PIN);
+  Serial.printf("IR LED (via 2N2222A): GPIO%d\n", IR_TX_PIN);
 
   memset(&lastCode, 0, sizeof lastCode);
   if (!ir::storageBegin()) logMsg("ERROR: could not open flash storage");
   logMsg("Loaded %d saved button(s)", ir::loadButtons());
 
-  bool rxOk = ir::beginReceiver(), txOk = ir::beginTransmitter();
-  if (!rxOk) logMsg("ERROR: could not start the IR receiver on GPIO%d", IR_RX_PIN);
-  if (!txOk) logMsg("ERROR: could not start the IR transmitter on GPIO%d", IR_TX_PIN);
-  irReady = rxOk && txOk;
-  if (irReady) logMsg("IR ready - press a button on the original remote to see its code");
+  if (!ir::beginTransmitter()) logMsg("ERROR: could not start the IR transmitter on GPIO%d", IR_TX_PIN);
   startNetwork();
 }
 
 void loop() {
   server.handleClient();
-  if (irReady) processReception();
   delay(2);
 }

@@ -11,7 +11,7 @@
   power cycles and new uploads; only "Erase All Flash Before Sketch Upload" or the "clear" command
   removes them.
 
-  Hardware:  GPIO2 -> 1 kOhm -> 2N2222A base (IR333-A + 47 Ohm from 5V on the collector)
+  Hardware:  GPIO2 -> 1 kOhm -> 2N2222A base (IR333-A + 2 x 100 Ohm side by side from 5V on the collector)
              GPIO3 <- TSOP38238 OUT (TSOP powered from 3V3, NOT 5V)
 */
 #include <Arduino.h>

@@ -1,6 +1,7 @@
 #pragma once
 // Tools page served at "/tools" (no link to it from the remote page): all saved buttons with
-// Edit/delete, learn a new button, send a NEC code by hand, and the log.
+// Edit/delete, send a NEC code by hand (and save it under a name), and the log.
+// No learning from the original remote here: IR_Remote doesn't use the IR receiver (use IR_Learn).
 // Plain HTML + JS, no external files (works without internet in AP mode).
 
 static const char TOOLS_HTML[] PROGMEM = R"HTML(<!doctype html>
@@ -51,20 +52,15 @@ a{color:var(--accent)}
 <section>
 <h2>Buttons <button id="edit" class="small">Edit</button></h2>
 <div id="grid" class="grid"></div>
-<p id="empty" class="muted">No buttons yet. Learn them from the original remote below.</p>
-</section>
-
-<section>
-<h2>Learn a button</h2>
-<p class="muted">Point the original remote at the TSOP38238 (10&ndash;30&nbsp;cm) and press one button.</p>
-<div id="last" class="code">Waiting for a signal&hellip;</div>
-<div class="row"><input id="name" maxlength="23" placeholder="Name, e.g. ON, Red, Bright +" autocomplete="off"><button id="save" class="primary" disabled>Save</button></div>
+<p id="empty" class="muted">No buttons yet. Learn them from the original remote with IR_Learn, or send a NEC code below and save it.</p>
 </section>
 
 <section>
 <h2>Send a NEC code by hand (hex)</h2>
-<div class="row"><input id="addr" placeholder="Address, e.g. 00" autocomplete="off"><input id="cmd" placeholder="Command, e.g. 45" autocomplete="off"><button id="nec">Send</button></div>
-<p class="muted" style="margin-top:8px">A code you send here also shows up under &ldquo;Learn a button&rdquo;, so you can save it.</p>
+<div class="row"><input id="addr" placeholder="Address, e.g. 01" autocomplete="off"><input id="cmd" placeholder="Command, e.g. 87" autocomplete="off"><button id="nec">Send</button></div>
+<div id="last" class="code">Nothing sent yet</div>
+<div class="row"><input id="name" maxlength="23" placeholder="Name for this code, e.g. On, Red" autocomplete="off"><button id="save" class="primary" disabled>Save</button></div>
+<p class="muted" style="margin-top:8px">To copy buttons from the original remote, use IR_Learn with the TSOP38238.</p>
 </section>
 
 <section>
