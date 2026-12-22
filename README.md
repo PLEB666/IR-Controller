@@ -114,7 +114,7 @@ Codes of the remote, with the names given in `IR_Learn` (NEC address `01`, comma
 
 ## Software
 
-1. **Arduino IDE** with **esp32 by Espressif** board package **3.x**. You already have 3.3.12 installed.
+1. **Arduino IDE** with **esp32 by Espressif** board package **3.x**. Tested with 3.3.12.
 2. **Tools → Board → esp32 → ESP32C6 Dev Module**. Keep **Erase All Flash Before Sketch Upload = Disabled**, or every upload erases the saved buttons.
 3. Plug in the USB-C port marked **UART** and pick its COM port. Open the **Serial Monitor at 115200 baud** with line ending **Newline**.
    *(If you use the port marked **USB** instead, set **Tools → USB CDC On Boot → Enabled**, or the Serial Monitor stays empty.)*
